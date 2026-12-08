@@ -1,21 +1,14 @@
-# phyloseq vs TreeSE cheatsheet {#sec-phyloseq_cheatsheet}
+# phyloseq vs TreeSE {#sec-phyloseq_cheatsheet}
 
-This section has a cheatsheet for translating common functions in
-`r BiocStyle::Biocpkg("phyloseq")` to
-`r BiocStyle::Biocpkg("TreeSummarizedExperiment")` (`TreeSE`) /
+This chapter has a cheatsheet for translating common functions in
+`r BiocStyle::Biocpkg("phyloseq")` [@McMurdie2013] to
+`r BiocStyle::Biocpkg("TreeSummarizedExperiment")` (`TreeSE`) [@Huang2021] /
 `r BiocStyle::Biocpkg("mia")` with example code.
-
-```{r}
-#| label: setup
-#| include: false
-
-knitr::opts_chunk$set(message = FALSE, warning = FALSE)
-```
 
 ```{r}
 #| label: download_libs
 
-# Download libraries
+# Load libraries
 library(mia)
 library(phyloseq)
 library(dplyr)
@@ -40,7 +33,7 @@ tse <- GlobalPatterns # Rename
 tse # Check the tse object
 ```
 
-## Accessing different types of data in `phyloseq` versus `TreeSE`
+## Accessing data
 
 Often microbiome datasets contain three different types of tables, one which
 defines the microbes' taxonomy from domain to species level, one that
@@ -99,7 +92,9 @@ tse_otutable <-
     assay(tse) |> data.frame()
 ```
 
-## Building phyloseq objects vs TreeSE objects: phyloseq = TreeSummarizedExperiment
+## Building objects
+
+*phyloseq:* `phyloseq()` · *TreeSE:* `TreeSummarizedExperiment()`
 
 After learning how to access various data types from `TreeSE`, let's see how
 creating `TreeSE` objects compares to creating
@@ -113,7 +108,7 @@ Let's start by checking what we have.
 ```{r}
 #| label: inspect_data
 
-phy_otutable |> head()
+phy_otutable[1:5, 1:5]
 phy_sampledata |> head()
 phy_taxtable |> head()
 ```
@@ -146,9 +141,8 @@ as before.
 ```{r}
 #| label: check_otutable
 
-# Check if we have counts or normalized data
-
-phy_otutable |> head()
+# Check if we have counts (whole numbers) or normalized data
+all(phy_otutable == round(phy_otutable))
 ```
 
 We have counts!
@@ -183,18 +177,18 @@ assayNames(tse)
 ```
 
 
-## Handling different OTU table normalizations in phyloseq vs TreeSE
+## Normalizations
 
 Adding the assays as a list might seem inconvenient if you only have one type
 of OTU table (`counts` in our example), but let's see why it is actually very
 convenient to be able to hold multiple assays in one data object.
 
 Here we'll show an example of how to add relative abundances and CLR normalized
-OTU tables to your `tse` assays.
+[@Aitchison1986] OTU tables to your `tse` assays.
 
 With `r BiocStyle::Biocpkg("phyloseq")` you would need three different
-`r BiocStyle::Biocpkg("phyloseq")` objects, each taking up 7.7 MB of memory,
-while the tse with the three assays takes up only 18.3 MB.
+`r BiocStyle::Biocpkg("phyloseq")` objects, each taking up about 7 MB of
+memory, while the tse with the three assays takes up about 18 MB.
 
 ```{r}
 #| label: transform_assay
@@ -222,7 +216,7 @@ assays(tse) # Let's check
 # phy_CLR <- microbiome::transform(phy, 'clr') # Example, don't run
 ```
 
-## Subsetting samples and taxa
+## Subsetting
 
 **Subsetting samples: subset_samples = indexing columns**
 
@@ -270,20 +264,22 @@ Taxa are stored in rows in `TreeSE` and the `TreeSE` equivalent to
 phy_nomock_bacteria <-
     subset_taxa(phy_nomock, Kingdom == "Bacteria")
 tse_nomock_bacteria <-
-    tse[tse$Kingdom == "Bacteria", ]
+    tse_nomock[rowData(tse_nomock)$Kingdom == "Bacteria", ]
 
 phy_nomock_bacteria # We have 19008 taxa (only bacteria) and before 19216
 tse_nomock_bacteria
 ```
 
-## Calculating alpha diversity: estimate_richness = estimateDiversity
+## Alpha diversity
+
+*phyloseq:* `estimate_richness()` · *TreeSE:* `addAlpha()`
 
 Now we know how data stored in `TreeSE` can be accessed and the `TreeSE` data
 objects created. Let's look at how we can calculate alpha diversity using
 `r BiocStyle::Biocpkg("mia")` compared to `r BiocStyle::Biocpkg("phyloseq")`
 package.
 
-The `r BiocStyle::Biocpkg("mia")` command  `estimateDiversity()` will return a
+The `r BiocStyle::Biocpkg("mia")` command `addAlpha()` will return a
 `TreeSE` and the results are stored in `colData`, unlike the
 `r BiocStyle::Biocpkg("phyloseq")` command that outputs a data frame with
 just the diversity estimates.
@@ -315,7 +311,7 @@ relative abundance and CLR. We can check the assay names first.
 
 assayNames(tse) # Check the assay names
 
-tse <- estimateDiversity(tse, assay.type = "counts", index = "shannon") # Let's use counts
+tse <- addAlpha(tse, assay.type = "counts", index = "shannon") # Let's use counts
 # Inspect the new colData with added alpha diversity estimate
 colData(tse) |> names() # shannon has been added to the colData
 ```
@@ -332,15 +328,17 @@ df <- colData(tse) |>
     dplyr::select(matches("shannon"))
 ```
 
-## Calculating beta diversity: ordinate = addMDS
+## Beta diversity
 
-We can calculate PCoA with Bray-Curtis distances in
+*phyloseq:* `ordinate()` · *TreeSE:* `addMDS()`
+
+We can calculate PCoA with Bray-Curtis [@Bray1957] distances in
 `r BiocStyle::Biocpkg("phyloseq")` using the `ordinate()` command. The beta
 diversity calculation in `r BiocStyle::Biocpkg("mia")` outputs a `TreeSE`
 with a new type of data, reduced dimensions or `reducedDim`.
 
-Here we will use the `r BiocStyle::Biocpkg("scater")` package that runs the
-PCoA with `addMDS()`. (PCoA and MDS mean the same thing)
+Here we will use `addMDS()` from `r BiocStyle::Biocpkg("mia")` to run the
+PCoA. (PCoA and MDS mean the same thing)
 
 In `r BiocStyle::Biocpkg("phyloseq")` you would again need to add the
 dimensions to the sample data if you want to keep them safe with other metadata.
@@ -351,13 +349,11 @@ dimensions to the sample data if you want to keep them safe with other metadata.
 # Run PCoA on the relative abundance data and store in phy_ord list
 phy_ord <- ordinate(phy_relab, method = "PCoA", distance = "bray")
 
-library(scater)
+library(miaViz)
 
-# Ordinate with addMDS and implement the vegan's Bray-Curtis dissimilarity
-# distance calculation
+# Ordinate with addMDS using Bray-Curtis dissimilarity
 tse <- addMDS(
     tse,
-    FUN = getDissimilarity,
     method = "bray",
     assay.type = "relabundance",
     name = "MDS_bray",
@@ -366,19 +362,23 @@ tse <- addMDS(
 tse # Inspect, now we have new reducedDim "MDS_bray"
 ```
 
-## Plotting ordinations: `plot_ordination()` = `plotReducedDim()`
+## Ordination plots
 
-`r BiocStyle::Biocpkg("phyloseq")` has it's own plotting fuction for
-ordinations.
+*phyloseq:* `plot_ordination()` · *TreeSE:* `plotOrdination()`
+
+`r BiocStyle::Biocpkg("phyloseq")` has its own plotting function for
+ordinations (@fig-cheatsheet-plot-ordination).
 
 ```{r}
-#| label: plot_ord
+#| label: fig-cheatsheet-plot-ordination
+#| fig-cap: "PCoA of the GlobalPatterns phyloseq object based on Bray-Curtis dissimilarity of relative abundances, plotted with *phyloseq*'s plot_ordination() and colored by sample type."
+#| fig-alt: "Scatter plot of samples on the first two PCoA axes, with points colored by sample type, drawn in the default phyloseq ggplot style."
 
 plot_ordination(physeq = phy, ordination = phy_ord, color = "SampleType")
 ```
 
 It is also easy to plot the ordination stored in `reducedDim` in the `tse`
-using the `plotReducedDim()` function. We can first check what the name of the
+using the `plotOrdination()` function. We can first check what the name of the
 Bray-Curtis MDS/PCoA was in case we forgot.
 
 ```{r}
@@ -388,20 +388,26 @@ Bray-Curtis MDS/PCoA was in case we forgot.
 reducedDimNames(tse)
 ```
 
-Let's plot.
+Let's plot. @fig-cheatsheet-plot-reduceddim shows the same ordination drawn
+from the `tse`.
 
 ```{r}
-#| label: plot_red_dim
+#| label: fig-cheatsheet-plot-reduceddim
+#| fig-cap: "PCoA of the GlobalPatterns TreeSE object based on Bray-Curtis dissimilarity of relative abundances, plotted with *miaViz*'s plotOrdination() and colored by sample type."
+#| fig-alt: "Scatter plot of samples on the first two PCoA axes, with points colored by sample type, drawn in the miaViz style; it may be mirrored relative to the phyloseq version."
 
-# Plot
-plotReducedDim(tse, "MDS_bray", color_by = "SampleType")
-# The sign is given arbitrarily. We can change it to match the plot_ordination
-reducedDim(tse)[, 1] <- -reducedDim(tse)[, 1]
-reducedDim(tse)[, 2] <- -reducedDim(tse)[, 2]
-plotReducedDim(tse, "MDS_bray", color_by = "SampleType")
+# Plot. The signs of the axes are arbitrary, so the plot can be mirrored
+# compared to plot_ordination(); this does not change the result.
+plotOrdination(
+    tse, "MDS_bray",
+    colour.by = "SampleType", add.expl.var = TRUE
+) +
+    labs(colour = "Sample type")
 ```
 
-## Agglomerating taxa: `tax_glom()` = `agglomerateByRank()`
+## Agglomeration
+
+*phyloseq:* `tax_glom()` · *TreeSE:* `agglomerateByRank()`
 
 Often you might want to study your data using different taxonomic ranks,
 for example check if you see differences in the abundances of higher
@@ -417,14 +423,17 @@ This family level data object can again be conveniently stored in a `tse`
 object under `altExp`.
 
 `tax_glom()` removes the taxa which have not been assigned to the level given
-in taxrank by default (NArm = TRUE). So we will add the na.rm = TRUE to
-`agglomerateByRank()` function which is equivalent to the default behavior
-of `tax_glom()`.
+in taxrank by default (NArm = TRUE). `agglomerateByRank()` does the same by
+default (`empty.rm = TRUE`); we set it explicitly here to show the
+equivalence with `tax_glom()`.
 
 ```{r}
 #| label: agglomerateByRank
 
-altExp(tse, "Family") <- agglomerateByRank(tse, rank = "Family")
+altExp(tse, "Family") <- agglomerateByRank(
+    tse,
+    rank = "Family", empty.rm = TRUE
+)
 altExp(tse, "Family")
 ```
 
@@ -447,7 +456,7 @@ df <-
             "Plot ordination",
             "Subset taxa",
             "Subset samples",
-            "Aggromerate taxa"
+            "Agglomerate taxa"
         ),
         phyloseq = c(
             "sample_data()",
@@ -462,17 +471,18 @@ df <-
             "tax_glom()"
         ),
         "mia/TreeSE" = c(
-            "Index columns",
-            "Index rows",
-            "assays()",
+            "colData()",
+            "rowData()",
+            "assay()",
             "TreeSummarizedExperiment()",
-            "estimateDiversity()",
+            "addAlpha()",
             "addMDS()",
-            "plotReducedDim()",
+            "plotOrdination()",
             "Index rows",
             "Index columns",
             "agglomerateByRank()"
-        )
+        ),
+        check.names = FALSE
     )
 
 df2 <- data.frame(

@@ -1,13 +1,4 @@
-# Taxonomic information {#sec-taxonomic-information}
-
-```{r}
-#| label: setup
-#| echo: false
-#| results: asis
-
-library(rebook)
-chapterPreamble()
-```
+# Taxonomic data {#sec-taxonomic-information}
 
 ```{r}
 #| label: load_pkg_data
@@ -28,16 +19,15 @@ of taxonomic information and assumes certain key aspects:
 
 - Taxonomic information is given as character vectors or factors in
 the `rowData` of a `r BiocStyle::Biocpkg("SummarizedExperiment")` object.
-- The columns containing the taxonomic information must be named
-`domain`, `kingdom`, `phylum`, `class`, `order`, `family`, `genus`,
-`species` or with a capital first letter.
+- The columns containing the taxonomic information must be named after
+the supported ranks, which are listed by `getTaxonomyRanks()`: by default
+`domain`, `superkingdom`, `kingdom`, `phylum`, `class`, `order`,
+`family`, `genus`, `species` and `strain`, also with a capital first
+letter.
 - The columns must be given in the order shown above.
 - A column can be omitted, but the order must remain.
 
-In this chapter, we will refer to the co-abundant groups as CAGs, which
-are clusters of taxonomic features that co-vary across samples.
-
-## Assigning taxonomic information
+## Assigning taxonomy
 
 There are a number of methods to assign taxonomic information. We like
 to give a short introduction about the methods available without ranking
@@ -47,22 +37,24 @@ the individual dataset.
 ### DADA2
 
 The `r BiocStyle::Biocpkg("dada2")` package [@Callahan2016dada2] implements the
-`assignTaxonomy()` function, which takes as input the ASV sequences
+`assignTaxonomy()` function, which implements the naive Bayesian classifier
+of the Ribosomal Database Project [@Wang2007] and takes as input the ASV
+sequences
 associated with each row of data and a training dataset. For more
 information visit the
 [dada2 homepage](https://benjjneb.github.io/dada2/assign.html).
 
 ### DECIPHER
 
-The `r BiocStyle::Biocpkg("DECIPHER")` package [@R_DECIPHER] implements the
-`IDTAXA` algorithm to assign either taxonomic information or function
-information. For `r BiocStyle::Biocpkg("mia")`, only the first option is of
-interest for now and more information can be found on the
-[DECIPHER website](http://www2.decipher.codes/Classification.html).
+The `r BiocStyle::Biocpkg("DECIPHER")` package [@R_DECIPHER; @Wright2016]
+implements the `IDTAXA` algorithm [@Murali2018] to assign either taxonomic
+information or function information. For `r BiocStyle::Biocpkg("mia")`, only
+the first option is of interest for now and more information can be found on
+the [DECIPHER website](http://www2.decipher.codes/Classification.html).
 
-## Functions to access taxonomic information
+## Accessing taxonomy
 
-### Check taxonomy ranks in data
+### Taxonomy ranks
 
 `checkTaxonomy()` checks whether the taxonomic information is usable for
 `r BiocStyle::Biocpkg("mia")`.
@@ -105,7 +97,7 @@ table(taxonomyRankEmpty(tse, rank = "Species"))
 ### Get taxonomy labels
 
 `getTaxonomyLabels()` is a multi-purpose function, which turns taxonomic
-information into a character vector of `length(x)`
+information into a character vector of `length(x)`.
 
 ```{r}
 #| label: get_taxa_labels1
@@ -121,16 +113,14 @@ same, this part is omitted, but can be added by setting
 ```{r}
 #| label: get_taxa_labels2
 
-phylum <- !is.na(rowData(tse)$Phylum) &
-    vapply(data.frame(apply(
-        rowData(tse)[, taxonomyRanks(tse)[3:7]], 1L, is.na
-    )), all, logical(1))
+# Features whose lowest classified rank is phylum
+phylum <- getTaxonomyLabels(tse, with.rank = TRUE) |> startsWith("Phylum:")
 getTaxonomyLabels(tse[phylum, ]) |> head()
 getTaxonomyLabels(tse[phylum, ], with.rank = TRUE) |> head()
 ```
 
 By default the return value of `getTaxonomyLabels()` contains only
-unique elements by passing it through `make.unique`. This step can be
+unique elements by passing it through `make.unique()`. This step can be
 omitted by setting `make.unique = FALSE`.
 
 ```{r}
@@ -144,7 +134,7 @@ To apply the loop resolving function `resolveLoop()` from the
 [@R_TreeSummarizedExperiment] within `getTaxonomyLabels()`, set
 `resolve.loops = TRUE`.
 
-### Get information on specific features
+### Feature information
 
 The function `getUnique()` gives a list of unique features for the
 specified taxonomic rank.
@@ -157,7 +147,7 @@ getUnique(tse, rank = "Phylum") |> head()
 
 With `mapTaxonomy()`, you can search information on certain taxonomic
 features from the taxonomy table. For instance, we can check all the
-features that matches with "Escherichia".
+features that match with "Escherichia".
 
 ```{r}
 #| label: mapTaxonomy
@@ -165,19 +155,22 @@ features that matches with "Escherichia".
 mapTaxonomy(tse, taxa = "Escherichia")
 ```
 
-## Prune taxonomy tree {#sec-update-tree}
+## Prune the row tree {#sec-update-tree}
 
 Subsetting is explained in detail in [@sec-treese_subsetting]. However,
 if you've already subsetted your data, you may have noticed that the
-taxonomy tree does not automatically update when using the `[]`
+phylogenetic tree does not automatically update when using the `[]`
 operators. Although the linkages between rows and tree nodes remain
 correct, the tree retains its original, complex structure. You may be
 wondering how to update the tree to reflect the newly simplified data.
 
 `r BiocStyle::Biocpkg("mia")` package functions `subsetBy*` and
 `agglomerateBy*` (see [@sec-agglomeration]) include an `update.tree`
-parameter to handle this adjustment. However, when using `[]`, tree pruning
-must be done as an additional step.
+parameter to handle this adjustment. Note that in agglomeration, each group
+is collapsed into the most recent common ancestor of its features. This
+requires that the groups are monophyletic; otherwise, the tree is removed
+with a warning. However, when using `[]`, tree pruning must be done as an
+additional step.
 
 Let's start by selecting 5 arbitrary rows.
 
@@ -190,7 +183,7 @@ tse_sub
 
 Even though we have only 5 rows, the tree still retains its original
 number of tips. To align the tree with the subsetted data, we can use
-the `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`´s `subsetByLeaf()`
+the `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`'s `subsetByLeaf()`
 function, which allows us to select specific tips from the tree, effectively
 pruning it to match the current subset of data.
 
@@ -201,10 +194,10 @@ tse_sub <- subsetByLeaf(tse_sub, rowLeaf = rownames(tse_sub))
 tse_sub
 ```
 
-Now, we can see that the taxonomy tree has a simpler structure,
+Now, we can see that the phylogenetic tree has a simpler structure,
 including only the selected leaves.
 
-## Generate a hierarchy tree on the fly {#sec-fly-tree}
+## Build a hierarchy tree {#sec-fly-tree}
 
 A hierarchy tree shows mapping between the taxonomic levels in taxonomic
 rank table (included in `rowData`), rather than the detailed
@@ -221,11 +214,14 @@ is removed.
 getHierarchyTree(tse)
 ```
 
+`addHierarchyTree()` builds the same tree and stores it as the `rowTree` of
+the object. The tree now has one leaf for each unique taxonomy.
+
 ```{r}
 #| label: addHierarchyTree
 
-tse <- addHierarchyTree(tse)
-tse
+tse_hierarchy <- addHierarchyTree(tse)
+tse_hierarchy
 ```
 
 The implementation is based on the `toTree()` function from the
@@ -283,9 +279,14 @@ provides a convenient way to visualize the phylogeny. For more advanced
 tree-data integration and visualization techniques, see Yu's book
 [*Data Integration, Manipulation and Visualization of Phylogenetic Trees*](https://yulab-smu.top/treedata-book/),
 especially the chapter on [plotting trees with data](https://yulab-smu.top/treedata-book/chapter7.html) [@Yu2023].
+@fig-taxonomy-tree shows the tree of the whole dataset.
 
 ```{r}
-#| label: plot_phylogeny1
+#| label: fig-taxonomy-tree
+#| fig-cap: "Tree of all features in the GlobalPatterns dataset, visualized with plotRowTree()."
+#| fig-alt: "Circular phylogenetic tree with a very large number of tips, one per feature, drawn without labels or colors."
+#| fig-width: 7
+#| fig-height: 7
 
 library(miaViz)
 
@@ -293,14 +294,16 @@ plotRowTree(tse)
 ```
 
 By default, the visualized phylogeny has only a limited amount of
-information. To enrich the visualization, we can prune the tree to genus
-level and visualize to which phyla these genera belong to.
+information. To enrich the visualization, we can select the most abundant
+features and visualize to which phyla they belong
+(@fig-taxonomy-tree-phylum).
 
 ```{r}
-#| label: plot_phylogeny2
-
-# Agglomerate data and prune tree
-tse <- agglomerateByRank(tse, rank = "Genus")
+#| label: fig-taxonomy-tree-phylum
+#| fig-cap: "Phylogenetic tree of the 50 most abundant features in the GlobalPatterns dataset. Tips are colored by phylum."
+#| fig-alt: "Circular phylogenetic tree with 50 tips, each drawn as a point colored by the phylum of the feature."
+#| fig-width: 7
+#| fig-height: 6.5
 
 # Get top features
 top <- getTop(tse, top = 50L)
@@ -314,16 +317,16 @@ plotRowTree(
 
 In addition to nodes and tips, we can also color edges based on feature
 metadata. Below, we color edges based on phyla and illustrate the mean
-abundance of genera by coloring tips. Moreover, we switch to a dendrogram
-layout with the help of the `r BiocStyle::Biocpkg("scater")` package.
+abundance of features by coloring tips. Moreover, we switch to a dendrogram
+layout (@fig-taxonomy-tree-dendrogram).
 
 ```{r}
-#| label: plot_phylogeny3
-
-library(scater)
+#| label: fig-taxonomy-tree-dendrogram
+#| fig-cap: "Dendrogram of the 50 most abundant features in the GlobalPatterns dataset. Edges are colored by phylum and tips by the logarithm of the mean abundance of each feature."
+#| fig-alt: "Rectangular dendrogram of 50 features in which the branches are colored by phylum and the tip points are colored on a continuous scale by log mean abundance."
 
 # Calculate mean abundance
-tse <- addPerFeatureQC(tse)
+tse <- addQC(tse, by = "rows")
 rowData(tse)[["log_mean"]] <- log(rowData(tse)[["mean"]])
 
 # Plot
@@ -332,43 +335,321 @@ plotRowTree(
     layout = "dendrogram",
     edge.colour.by = "Phylum",
     tip.colour.by = "log_mean"
-)
+) +
+    labs(colour = "Phylum", fill = "Mean abundance (log)")
 ```
 
-::: {.callout-tip icon="false"}
-## Exercises
+## Exercises {#sec-taxonomic-information-exercises}
 
-**Goal:** Learn how to handle taxonomy information.
+We use the [`Tengeler2020`](data_sets.qmd#sec-data-tengeler2020) dataset.
 
-**Exercise 1: Taxonomy information**
+Solve the exercises in order, as each exercise continues from the previous
+one. Try to solve each exercise yourself before opening the solution.
 
-1. Load any of the example datasets mentioned in [@sec-example-data].
+:::: {.callout-tip icon="false"}
+## Exercise 1: Taxonomy table in mia
 
-2. Ensure that the data includes `rowData` and `rowTree`. If not,
-select some other dataset.
+**Goal:** Identify what kind of taxonomy information
+`r BiocStyle::Biocpkg("mia")` expects.
 
-3. List the available taxonomic ranks in the data.
+Imagine three datasets whose `rowData` contain the following columns, in
+this order:
 
-4. List the unique taxonomic features from specific taxonomy rank.
+| Dataset | Columns of `rowData`                                     |
+|---------|----------------------------------------------------------|
+| A       | `Kingdom`, `Phylum`, `Class`, `Order`, `Family`, `Genus` |
+| B       | `phylum`, `class`, `family`                              |
+| C       | `Genus`, `Family`, `Order`                               |
 
-5. Subset data by taking, e.g., the first 10 rows.
+Answer the following questions without writing any code. The beginning of
+this chapter will help you.
 
-6. How many nodes does the phylogeny include?
+1. In which of the datasets can `r BiocStyle::Biocpkg("mia")` use the
+taxonomy information? Why?
 
-7. Prune the tree to correspond the subsetted data. How many nodes are
-left after pruning?
+2. The `rowData` of a dataset contains, in addition to the taxonomy
+columns, a column called `GC_content`. Which function would you use to get
+only the names of the taxonomy columns?
 
-8. Visualize the phylogeny.
+3. Your data contains taxonomy ranks that are not among the default ranks
+of `r BiocStyle::Biocpkg("mia")`. How can you make
+`r BiocStyle::Biocpkg("mia")` recognize them?
 
-9. Save the data to another variable. Calculate the hierarchy tree, and
-visualize it. How does the tree differ from phylogeny?
+::: {.callout-note collapse="true"}
+## Solution
 
-Useful functions:
+1. Datasets A and B. In dataset A, the columns have the expected names and
+are in the expected order. In dataset B, the names are written in lower case
+and some ranks are omitted, which is allowed as long as the order remains.
+In dataset C, the columns are in the wrong order, so the taxonomy cannot be
+used. You can check this with `checkTaxonomy()`.
 
-`utils::data()`, `SummarizedExperiment::rowData()`,
-`TreeSummarizedExperiment::rowTree()`, `mia::taxonomyRanks()`,
-`mia::getUnique()`, `TreeSummarizedExperiment::rowTree(tse)$Nnode`,
-`TreeSummarizedExperiment::subsetByLeaf()`, `miaViz::plotRowTree()`,
-`mia::addHierarchyTree()`
+2. `taxonomyRanks()` returns the columns of `rowData` that
+`r BiocStyle::Biocpkg("mia")` assumes to contain taxonomy information.
 
+3. Set your own ranks with `setTaxonomyRanks()`. The order of the ranks is
+meaningful, so give them from the highest to the lowest rank. You can check
+the current ranks with `getTaxonomyRanks()`.
 :::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 2: Explore the taxonomy information
+
+**Goal:** Check and explore the taxonomy information of a dataset.
+
+1. Load the `Tengeler2020` dataset from the `mia` package and store it in a
+variable called `tse`.
+
+2. Check whether the taxonomy information is usable for `mia`.
+
+3. List the taxonomy ranks of the data.
+
+4. Show the taxonomy table, that is, the columns of `rowData` that contain
+taxonomy ranks.
+
+5. How many features do not have information at the genus level?
+
+6. List the unique phyla in the data.
+
+**Useful functions:** `data()`, `mia::checkTaxonomy()`,
+`mia::taxonomyRanks()`, `rowData()`, `mia::taxonomyRankEmpty()`, `table()`,
+`mia::getUnique()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_taxonomy_explore
+
+library(mia)
+
+# 1. Load the data
+data("Tengeler2020", package = "mia")
+tse <- Tengeler2020
+
+# 2. Check the taxonomy information
+checkTaxonomy(tse)
+
+# 3. Taxonomy ranks
+taxonomyRanks(tse)
+
+# 4. Taxonomy table
+rowData(tse)[, taxonomyRanks(tse)]
+
+# 5. Features with empty genus information
+table(taxonomyRankEmpty(tse, rank = "Genus"))
+
+# 6. Unique phyla
+getUnique(tse, rank = "Phylum")
+```
+
+5. `taxonomyRankEmpty()` returns `TRUE` for the features whose genus is
+empty. The number of `TRUE` values in the table is the number of features
+without genus information.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 3: Taxonomy labels
+
+**Goal:** Create taxonomy labels and search for information on specific taxa.
+
+1. Create taxonomy labels for the features and show the first of them.
+
+2. Most labels start with `Genus:`, but some start with another rank, such
+as `Family:`. Why?
+
+3. Create the labels again, but do not make them unique. Show the first
+labels and compare them to the labels from step 1.
+
+4. Search the taxonomy table for the genus *Akkermansia*. To which phylum
+does it belong?
+
+**Useful functions:** `mia::getTaxonomyLabels()`, `head()`,
+`mia::mapTaxonomy()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_taxonomy_labels
+
+# 1. Taxonomy labels
+labels <- getTaxonomyLabels(tse)
+head(labels)
+
+# 3. Labels that are not made unique
+labels_not_unique <- getTaxonomyLabels(tse, make.unique = FALSE)
+head(labels_not_unique)
+
+# 4. Search for Akkermansia
+mapTaxonomy(tse, taxa = "Akkermansia")
+```
+
+2. `getTaxonomyLabels()` uses the lowest rank that is not empty. Most
+features have genus information, but some are classified only to a higher
+rank, such as family or order. Because the labels come from different ranks,
+the rank is added to the label.
+
+3. Several features can belong to the same genus. By default, these
+duplicated labels are made unique by adding a number to the end, for
+example `Genus:Bacteroides_1`. With `make.unique = FALSE`, the labels are
+returned as they are, so the same label can appear several times.
+
+4. The output of `mapTaxonomy()` shows the full taxonomy of the matching
+features. The phylum is shown in the `Phylum` column.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 4: Prune the tree
+
+**Goal:** Update the phylogenetic tree after subsetting the data.
+
+1. Select the first 10 rows of `tse` with the `[]` operator and store the
+result in a variable called `tse_sub`.
+
+2. Print `tse` and `tse_sub`. How many leaves does the `rowTree` have in each
+of them?
+
+3. Prune the tree of `tse_sub` so that it includes only the selected
+features. Print `tse_sub` again. How many leaves does the tree have now?
+
+4. Why do you need to prune the tree yourself after subsetting with `[]`?
+
+**Useful functions:** `TreeSummarizedExperiment::subsetByLeaf()`,
+`rownames()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_taxonomy_prune
+
+# 1. Select the first 10 rows
+tse_sub <- tse[1:10, ]
+
+# 2. Number of leaves before pruning
+tse
+tse_sub
+
+# 3. Prune the tree
+tse_sub <- subsetByLeaf(tse_sub, rowLeaf = rownames(tse_sub))
+tse_sub
+```
+
+2. The number of leaves is shown on the `rowTree` line of the printed
+object. After subsetting with `[]`, the tree still has the same number of
+leaves as the tree of the original data.
+
+3. After pruning, the tree has one leaf for each selected feature.
+
+4. The `[]` operator keeps the links between the rows and the tree nodes
+correct, but it does not change the tree itself.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 5: Visualize the tree
+
+**Goal:** Visualize the phylogenetic tree together with the taxonomy
+information.
+
+1. Visualize the phylogenetic tree of `tse`.
+
+2. Visualize the tree again and color the tips by `Phylum`.
+
+3. Visualize the tree with a dendrogram layout, and color the edges by
+`Phylum`.
+
+**Useful functions:** `miaViz::plotRowTree()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_taxonomy_plot_tree
+#| warning: false
+#| fig-width: 7
+#| fig-height: 7
+
+library(miaViz)
+
+# 1. Visualize the tree
+plotRowTree(tse)
+
+# 2. Color tips by phylum
+plotRowTree(tse, tip.colour.by = "Phylum")
+
+# 3. Dendrogram layout with edges colored by phylum
+plotRowTree(tse, layout = "dendrogram", edge.colour.by = "Phylum")
+```
+
+When the tips or edges are colored by phylum, you can see where the
+features of each phylum are located in the tree. If the features of a phylum
+are close to each other in the tree, the phylogeny and the taxonomy agree
+for that phylum.
+:::
+::::
+
+<!-- Hidden until the hierarchy tree is drawn correctly, see
+https://github.com/microbiome/OMA/issues/1021 -->
+::::: {.content-hidden}
+:::: {.callout-tip icon="false"}
+## Exercise 6: Hierarchy tree
+
+**Goal:** Create a hierarchy tree from the taxonomy table and explain how it
+differs from a phylogenetic tree.
+
+1. Create a hierarchy tree from the taxonomy table of `tse` and print it.
+
+2. Add the hierarchy tree to the data. Store the result in a new variable
+called `tse_hierarchy`, so that `tse` keeps the phylogenetic tree. Print
+`tse_hierarchy`.
+
+3. How many leaves does the hierarchy tree have? Compare it to the number of
+leaves in the phylogenetic tree of `tse`. Why do the numbers differ?
+
+4. Visualize the hierarchy tree and color the tips by `Phylum`. Compare the
+plot to the plot of the phylogenetic tree in Exercise 5.
+
+5. What is the difference between a hierarchy tree and a phylogenetic tree?
+
+**Useful functions:** `mia::getHierarchyTree()`, `mia::addHierarchyTree()`,
+`miaViz::plotRowTree()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_taxonomy_hierarchy_tree
+#| eval: false
+#| warning: false
+
+# 1. Create a hierarchy tree
+getHierarchyTree(tse)
+
+# 2. Add the hierarchy tree to a copy of the data
+tse_hierarchy <- addHierarchyTree(tse)
+tse_hierarchy
+
+# 4. Visualize the hierarchy tree
+plotRowTree(tse_hierarchy, tip.colour.by = "Phylum")
+```
+
+3. The hierarchy tree is built from the taxonomy table, and duplicate
+information is removed. Features with exactly the same taxonomy, for example
+several features of the same genus, share one leaf. Therefore, the hierarchy
+tree can have fewer leaves than there are features, while the phylogenetic
+tree has one leaf for each feature.
+
+5. A hierarchy tree only shows how the taxonomic levels in the taxonomy
+table map to each other, for example which genera belong to which family.
+A phylogenetic tree describes the evolutionary relations between the
+features, which are usually estimated from their sequences. In the
+hierarchy tree, all features of the same taxonomic group are always next to
+each other, while in a phylogenetic tree this is not necessarily the case.
+:::
+::::
+:::::

@@ -1,24 +1,22 @@
-# Data containers {#sec-containers}
+# Data elements {#sec-containers}
 
 ```{r}
 #| label: setup
-#| echo: false
-#| results: asis
+#| include: false
 
-library(rebook)
 library(DT)
-chapterPreamble()
 ```
 
-This section provides an introduction to the
-`r BiocStyle::Biocpkg("TreeSummarizedExperiment")` `(TreeSE)`
-and `r BiocStyle::Biocpkg("MultiAssayExperiment")` `(MAE)` data containers
+This chapter provides an introduction to the
+`r BiocStyle::Biocpkg("TreeSummarizedExperiment")` (`TreeSE`) [@Huang2021]
+and `r BiocStyle::Biocpkg("MultiAssayExperiment")` (`MAE`) data containers
 introduced in [@sec-microbiome-bioc]. In microbiome data science, these
 containers link taxonomic abundance tables with rich side information on the
 features and samples.
 
 One key advantage of the `r BiocStyle::Biocpkg("SummarizedExperiment")`
-ecosystem is its flexibility and generalizability. While taxonomic features
+[@R_SummarizedExperiment] ecosystem is its flexibility and generalizability.
+While taxonomic features
 remain central in microbiome studies, there is growing interest in analyzing
 and integrating diverse types of features. These may include:
 
@@ -89,10 +87,13 @@ correspond to each taxon identified in the rows.
 - `metadata`: Contains metadata about the experiment, such as the date it was
 conducted and the researchers involved.
 
-These slots are illustrated in the figure below:
+These slots are illustrated in @fig-treese.
 
 ![The structure of a TreeSummarizedExperiment (TreeSE) object
-[@Huang2021].](figures/treese.png){width="80%"}
+[@Huang2021].](figures/treese.png){#fig-treese width="80%"
+fig-alt="TreeSE slots: assays with samples as columns and features as
+rows, rowData and rowLinks, colData and colLinks, rowTree and colTree,
+referenceSeq and metadata."}
 
 Additionally, TreeSE includes:
 
@@ -104,13 +105,15 @@ the same samples but with different feature sets.
 
 Among these, `assays`, `rowData`, `colData`, and `metadata` are shared
 with the `SummarizedExperiment` (`SE`) data container. `reducedDim` and
-`altExp` come from inheriting the `SingleCellExperiment` (`SCE`) class.
+`altExp` come from inheriting the `SingleCellExperiment` (`SCE`) class
+[@Amezquita2020natmeth].
 The `rowTree`, `colTree`, `rowLinks`, `colLinks`, and `referenceSeq`
 slots are unique to `TreeSE`.
 
 ## Rows and columns {#sec-rows-and-cols}
 
-Let us load example data and store it in variable `tse`.
+Let us load the GlobalPatterns data [@Caporaso2011]
+([@sec-data-globalpatterns]) and store it in variable `tse`.
 
 ```{r}
 #| label: load_pkg_data
@@ -137,16 +140,16 @@ tse <- tse[1:5, c(1, 19, 16)]
 tse
 ```
 
-Compared to the original data the dimensions are for rows and columns 5
+Compared to the original data, the dimensions for rows and columns are 5
 and 3, respectively.
 
-::: callout-note
+::: {.callout-note}
 ## Note
 
 `r BiocStyle::Biocpkg("SummarizedExperiment")` objects have rows and columns.
-Also `r BiocStyle::Biocpkg("MultiAssayExperiment")`, introduced in [@sec-mae],
-have rows and columns but the structure is more complicated. You can find more
-examples on subsetting from [@sec-treese_subsetting].
+`r BiocStyle::Biocpkg("MultiAssayExperiment")` objects, introduced in
+[@sec-mae], also have rows and columns but the structure is more complicated.
+You can find more examples of subsetting in [@sec-treese_subsetting].
 :::
 
 ## Assay data {#sec-assay-slot}
@@ -158,7 +161,7 @@ table forms the core of the TreeSE object, called the ‘assay data’.
 An assay is a measurement of the presence and abundance of different
 taxonomic features in a sample. The assay data records this in a table
 where rows are unique features and columns are unique samples and each
-entry contain a number describing the amount a given feature is present
+entry contains a number describing the amount a given feature is present
 in a given sample. Note that when storing assays, the original data is
 count-based. However, due to the nature of how microbiome data is
 produced, these count-based abundances rarely reflect the true counts of
@@ -169,8 +172,8 @@ with each other. See [@sec-assay-transform] for more information on
 transformations.
 
 The microbial abundance tables are stored in ***assays***. The `assays`
-slot contains the abundance data as multiple count matrices. The result
-of `assays` is a list of matrices.
+slot contains the abundance data as one or more matrices (e.g. counts and
+their transformations). The result of `assays` is a list of matrices.
 
 ```{r}
 #| label: assay1
@@ -214,7 +217,7 @@ assay(tse, "empty_table") |> head()
 Here the dimension of the assay data remains unchanged. This is, in fact,
 a requirement for the assays.
 
-## colData
+## Sample data (colData)
 
 `colData` contains information about the samples used in the study. This
 sample metadata can include details such as the sample ID, the primers
@@ -228,12 +231,12 @@ description of the sample.
 colData(tse)
 ```
 
-To illustrate, ***X.SampleID*** gives the sample identifier,
-***SampleType*** indicates the sample type (e.g. soil, fecal matter,
-control) and ***Description*** provides an additional description of the
+To illustrate, `X.SampleID` gives the sample identifier,
+`SampleType` indicates the sample type (e.g. soil, fecal matter,
+control) and `Description` provides an additional description of the
 sample.
 
-## rowData {#sec-rowData}
+## Feature data (rowData) {#sec-rowData}
 
 `rowData` contains data on the features, such as taxonomic features of
 the analyzed samples. This is particularly important in the microbiome
@@ -248,24 +251,27 @@ composition and diversity of the microbiome in each sample.
 rowData(tse)
 ```
 
-## rowTree
+## Trees (row/colTree)
 
 Phylogenetic trees play an important role in the microbiome field. Many
 times it is useful to know how closely related the taxonomic features
 present in the data are. For example, to calculate widely-used
 phylogenetically weighted microbiome dissimilarity metrics such as
-UniFrac, we need information on not only the presence and abundance of
-taxonomic features in each sample but also the evolutionary relatedness
-among these taxonomic features. The `TreeSE` class can keep track of
-relations among features via two functions, `rowTree` and `rowLinks`.
+UniFrac [@Lozupone2005], we need information on not only the presence and
+abundance of taxonomic features in each sample but also the evolutionary
+relatedness among these taxonomic features. The `TreeSE` class can keep track
+of relations among features via two functions, `rowTree` and `rowLinks`.
 
-A tree can be accessed via `rowTree` as `phylo` object.
+A tree can be accessed via `rowTree` as a `phylo` object.
 
 ```{r}
 #| label: rowtree
 
 rowTree(tse)
 ```
+
+Note that subsetting the rows does not prune the tree; it still contains all
+`r length(rowTree(tse)$tip.label)` tips of the original data.
 
 Each row in `TreeSE` is linked to a specific node in a tree. This
 relationship is stored in the `rowLinks` slot, which has the same rows
@@ -285,6 +291,10 @@ that are not linked to nodes, and nodes that are not linked to features.
 To change the links in an existing object, the `changeTree()` function
 is available.
 
+Similarly, a tree for the samples can be stored with `colTree`, and the links
+between samples and tree nodes in `colLinks`. This can hold, for instance, a
+hierarchical clustering of the samples.
+
 ## Alternative experiments {#sec-alt-exp}
 
 ***Alternative experiments*** (`altExp`) complement *assays*. They can
@@ -302,13 +312,76 @@ same set of samples can be stored as
 1. Separate *assays* assuming that the taxonomic information can be mapped
 between features directly 1:1; or
 2. Data in the `altExp` slot of the `TreeSE`, if the feature dimensions differ.
-Each element of the `altExp` slot is a `SE` or an object from a derived class
+Each element of the `altExp` slot is an `SE` or an object from a derived class
 with independent feature data.
 
-The following shows how to store taxonomic abundance tables agglomerated
-at different taxonomic levels. However, the data could as well originate
-from entirely different measurement sources (e.g., 16S amplicon and
-metagenomic sequence data) as long as the samples match.
+The following shows how to store a subset of the features as an alternative
+experiment. In practice, it could be, e.g., the data agglomerated to another
+taxonomic rank, or data from an entirely different measurement source (e.g.,
+16S amplicon and metagenomic sequence data), as long as the samples match
+(@fig-altexp).
+
+```{r}
+#| label: fig-altexp
+#| fig-cap: "Alternative experiments. The main experiment and each alternative experiment have their own features (rows) but share the same samples (columns). Subsetting the samples, for example with `tse[, 1]`, therefore applies to all of them."
+#| fig-alt: "Three stacked grids with the same six columns: a main experiment with eight species rows, an altExp called genus with four rows and an altExp called phylum with two rows. A dashed box around the first column spans all three grids."
+#| fig-width: 6.5
+#| fig-height: 4.5
+#| echo: false
+library(ggplot2)
+# Schematic of a TreeSE with two alternative experiments. Run in local() so
+# that the helper objects do not leak into later chunks.
+local({
+    n_samples <- 6
+    blocks <- data.frame(
+        name = c(
+            "Main experiment\nspecies, 8 rows",
+            "altExp \"genus\"\n4 rows",
+            "altExp \"phylum\"\n2 rows"
+        ),
+        n_rows = c(8, 4, 2),
+        fill = c("#e6f3f7", "#fdf0d9", "#dcf1ea"),
+        stroke = c("#0087af", "#E69F00", "#009E73")
+    )
+    # Stack the blocks vertically with a one-row gap between them
+    blocks$top <- rev(cumsum(rev(blocks$n_rows + 1))) - 1
+    tiles <- do.call(rbind, lapply(seq_len(nrow(blocks)), function(i) {
+        expand.grid(
+            x = seq_len(n_samples),
+            y = blocks$top[i] - seq_len(blocks$n_rows[i]) + 1,
+            block = blocks$name[i]
+        )
+    }))
+    tiles$block <- factor(tiles$block, levels = blocks$name)
+    ggplot(tiles, aes(x, y)) +
+        geom_tile(aes(fill = block, colour = block),
+            width = 0.92, height = 0.85, linewidth = 0.4
+        ) +
+        scale_fill_manual(values = setNames(blocks$fill, blocks$name)) +
+        scale_colour_manual(values = setNames(blocks$stroke, blocks$name)) +
+        annotate("text",
+            x = 0.3, y = blocks$top - (blocks$n_rows - 1) / 2,
+            label = blocks$name, hjust = 1, size = 3.8, lineheight = 0.9
+        ) +
+        annotate("text",
+            x = (n_samples + 1) / 2, y = max(blocks$top) + 1.3,
+            label = "Samples: the same columns in every experiment",
+            size = 3.8
+        ) +
+        annotate("rect",
+            xmin = 0.45, xmax = 1.55, ymin = 0.35,
+            ymax = max(blocks$top) + 0.65, fill = NA,
+            colour = "#D55E00", linewidth = 0.9, linetype = "dashed"
+        ) +
+        annotate("text",
+            x = 1.75, y = -0.6, hjust = 0, size = 3.4, colour = "#D55E00",
+            label = "tse[, 1] keeps sample 1 in all experiments"
+        ) +
+        coord_cartesian(xlim = c(-2.4, n_samples + 0.5), clip = "off") +
+        theme_void(base_size = 13) +
+        theme(legend.position = "none")
+})
+```
 
 Let us first subset the data so that it has only two rows.
 
@@ -349,7 +422,10 @@ dim(altExp(tse_single_sample, "subsetted"))
 When an analysis expects the data of interest in the main experiment, an
 alternative experiment can be promoted temporarily with `swapAltExp()`.
 The previous main experiment is retained as an alternative experiment, so
-the operation can be reversed without losing any data.
+the operation can be reversed without losing any data. We set
+`withColData = FALSE`, because by default `swapAltExp()` adds the `colData`
+of the main experiment to that of the promoted experiment, which would
+duplicate the `colData` columns.
 
 ```{r}
 #| label: swap_altexp
@@ -358,11 +434,11 @@ the operation can be reversed without losing any data.
 mainExpName(tse) <- "original"
 
 # Promote the alternative experiment for an analysis
-tse <- swapAltExp(tse, "subsetted")
+tse <- swapAltExp(tse, "subsetted", withColData = FALSE)
 tse
 
 # Restore the original main experiment
-tse <- swapAltExp(tse, "original")
+tse <- swapAltExp(tse, "original", withColData = FALSE)
 tse
 ```
 
@@ -382,11 +458,11 @@ data can be stored as:
 
 1. `altExp` if the samples can be matched directly 1:1; or
 2. As `MAE` objects, in which the connections between samples are
-defined through a `sampleMap`. Each element on the `ExperimentList` of an
-`MAE` is `matrix` or `matrix`-like objects, including `SE` objects, and the
+defined through a `sampleMap`. Each element of the `ExperimentList` of an
+`MAE` is a `matrix` or a `matrix`-like object, including `SE` objects, and the
 number of samples can differ between the elements.
 
-In a `MAE`, the "subjects" represent patients. The `MAE` has four main
+In an `MAE`, the "subjects" represent patients. The `MAE` has three main
 slots, with `experiments` being the core. This slot holds a list of
 experiments, each in (`Tree`)`SE` format. To handle complex mappings
 between samples (observations) across different experiments, the
@@ -403,10 +479,12 @@ experiments (observations).
 - `colData`: Includes patient metadata that remains unchanged throughout
 the trial.
 
-These slots are illustrated in the figure below:
+These slots are illustrated in @fig-mae.
 
 ![The structure of MultiAssayExperiment (MAE) object
-[@Ramos2017].](figures/mae.png){width="60%"}
+[@Ramos2017].](figures/mae.png){#fig-mae width="60%"
+fig-alt="MAE slots: experiments holding several assays, colData with one
+row per subject, and sampleMap linking each assay column to a subject."}
 
 Additionally, the object includes a `metadata` slot that contains
 information about the dataset, such as the trial period and the creator
@@ -419,7 +497,7 @@ ensuring that the data remains consistent and well-organized.
 ```{r}
 #| label: show_mae1
 
-data("HintikkaXOData")
+data("HintikkaXOData", package = "mia")
 mae <- HintikkaXOData
 mae
 ```
@@ -436,7 +514,7 @@ measurements.
 sampleMap(mae) |> head()
 ```
 
-For illustration, let's subset the data by taking first five samples.
+For illustration, let's subset the data by taking the first five samples.
 
 ```{r}
 #| label: show_mae3
@@ -445,23 +523,29 @@ mae <- mae[, 1:5, ]
 mae
 ```
 
-::: callout-note
+::: {.callout-note}
 ## Note
 
-If you have multiple experiments containing multiple measures from same
+If you have multiple experiments containing multiple measures from the same
 sources (e.g., patients/host, individuals/sites), you can utilize the
 `r BiocStyle::Biocpkg("MultiAssayExperiment")` object to keep track of which
 samples belong to which patient.
 :::
 
-The following dataset illustrates how to utilize the sample mapping
-system in `MAE`. It includes two omics data: biogenic amines and fatty
-acids, collected from 10 chickens.
+The following dataset ([@sec-data-holofood]) illustrates how to utilize the
+sample mapping system in `MAE`. It includes two omics datasets: biogenic
+amines and fatty acids, collected from 10 chickens.
+
+```{r}
+#| label: load_holofood_mae
+#| include: false
+
+mae <- readRDS(system.file("extdata", "mae_holofood.Rds", package = "OMA"))
+```
 
 ```{r}
 #| label: show_holofood_mae
 
-mae <- readRDS(system.file("extdata", "mae_holofood.Rds", package = "OMA"))
 mae
 ```
 
@@ -474,7 +558,7 @@ trial.
 ```{r}
 #| label: show_coldata_mae
 
-colData(mae)
+colData(mae)[, c("Treatment name", "Trial description", "animal")]
 ```
 
 The `sampleMap` slot now contains mappings between each unique sample
@@ -493,12 +577,12 @@ collected for those individuals.
 sampleMap(mae)
 ```
 
-For information have a look at the
+For more information, have a look at the
 [intro vignette](https://bioconductor.org/packages/release/bioc/vignettes/MultiAssayExperiment/inst/doc/MultiAssayExperiment.html)
 of the `r BiocStyle::Biocpkg("MultiAssayExperiment")` package.
 
-::: callout-tip
-## Recommended options for storing multiple data tables in microbiome studies
+::: {.callout-tip}
+## Storing multiple data tables
 
 |     Option | Rows (features) | Cols (samples) |             Recommended |
 |-----------:|-----------------|---------------:|------------------------:|
@@ -507,106 +591,426 @@ of the `r BiocStyle::Biocpkg("MultiAssayExperiment")` package.
 | MultiAssay | free            | free (mapping) |  Multi-omic experiments |
 
 : The *assays* are best suited for data transformations (one-to-one
-match between samples and columns across the assays). The *alternative
+match between rows and columns across the assays). The *alternative
 experiments* are particularly suitable for alternative versions of the
 data that are of same type but may have a different number of features
 (e.g. taxonomic groups); this is for instance the case with taxonomic
-abundance tables agglomerated at different levels (e.g. genus vs. phyla)
+abundance tables agglomerated at different levels (e.g. genus vs. phylum)
 or alternative profiling technologies (e.g. amplicon sequencing vs.
 shallow shotgun metagenomics). For alternative experiments one-to-one
-match between samples (cols) is libraryd but the alternative experiment
+match between samples (cols) is required but the alternative experiment
 tables can have different numbers of features (rows). Finally, elements
 of the *MAE* provide the most flexible way to incorporate multi-omic
 data tables with flexible numbers of samples and features. We recommend
 these conventions as the basis for methods development and application
 in microbiome studies. {#tbl-options}
 
-Multi-assay analyses, discussed in [@sec-cross-correlation] and
-[@sec-multiassay_ordination], can be facilitated by the multi-assay data
+Multi-assay analyses, discussed in [Introduction to multi-omics](multiomics.qmd)
+can be facilitated by the multi-assay data
 containers, `r BiocStyle::Biocpkg("TreeSummarizedExperiment")` and
 `r BiocStyle::Biocpkg("MultiAssayExperiment")`. These
 are scalable and contain different types of data in a single container,
 making this framework particularly suited for multi-assay microbiome
 data incorporating different types of complementary data sources in a
 single, reproducible workflow. An alternative experiment can be stored
-in *altExp* slot of the SE data container. Alternatively, both
-experiments can be stored side-by-side in an `MAE` data container.
+in the *altExp* slot of the SCE (and thus TreeSE) data container.
+Alternatively, both experiments can be stored side-by-side in an `MAE`
+data container.
 :::
 
-::: {.callout-tip icon="false"}
-## Exercises
+## Exercises {#sec-containers-exercises}
 
-**Goal:** The goal of these exercises is to understand the elements and
-structure of a `TreeSE` object.
+In Exercises 2-5, we use the
+[`GlobalPatterns`](data_sets.qmd#sec-data-globalpatterns) dataset, and in
+Exercise 6 the [`HintikkaXOData`](data_sets.qmd#sec-data-hintikka) dataset.
 
-**Exercise 1: Assay retrieval**
+Solve the exercises in order, as Exercises 2-5 continue from each other. Try
+to solve each exercise yourself before opening the solution.
 
-1. Load any of the example datasets mentioned in [@sec-example-data].
+:::: {.callout-tip icon="false"}
+## Exercise 1: Where is the data stored?
 
-2. List the names of all available assays. Which tables are present?
+**Goal:** Choose a suitable slot or data container for each type of data.
 
-3. Fetch the list of assays. How long is the list?
+Answer the following questions without writing any code. The list of slots in
+the beginning of this chapter and [@tbl-options] will help you.
 
-4. Retrieve an available assay. Briefly explore the data. Can you
-see many zeroes? If so, why does the data contain many zeroes?
+In which slot of a `TreeSE` object, or in which data container, would you
+store each of the following?
 
-**Exercise 2: Sample information**
+1. The abundance table of counts
 
-1. Import the `r BiocStyle::Biocpkg("mia")` package, load any of the example
-datasets mentioned in [@sec-example-data].
+2. A transformed copy of the abundance table, for example relative
+abundances
 
-2. Check the names of the samples.
+3. The taxonomic classification of each feature
 
-3. List the available columns in the sample metadata.
+4. The age and sex of the subject from whom each sample was collected
 
-4. Now do the same for the rows of the sample metadata. What do these names
-correspond to?
+5. A phylogenetic tree of the features
 
-5. Visualize the sample metadata with `View()` and briefly look at the
-information stored in the different columns.
+6. An abundance table of the same samples agglomerated to the genus level
 
-**Exercise 3: Feature information**
+7. Metabolomic data from the same subjects, measured from a different set of
+samples
 
-1. Import the `r BiocStyle::Biocpkg("mia")` package, load any of the example
-datasets mentioned in [@sec-example-data].
+::: {.callout-note collapse="true"}
+## Solution
 
-2. Check the names of the features.
+1. `assays`
 
-3. List the available columns stored in the feature metadata or the taxonomy
-table.
+2. `assays`. A transformed table has the same features and samples as the
+original table, so it can be stored as another assay.
 
-4. Now do the same for the rows of in `rowData`. What do these names correspond
-to?
+3. `rowData`
 
-5. Visualize the feature metadata with `View()` and briefly look at the
-information stored in the different columns.
+4. `colData`
 
-**Exercise 4: Other elements**
+5. `rowTree`. The links between the features and the nodes of the tree are
+stored in `rowLinks`.
 
-Extract some of the other `TreeSE` elements listed in [@sec-containers].
-However, note that such data is not always included.
+6. `altExp`. The table has the same samples but fewer features than the
+original table, so it cannot be stored as an assay.
 
-1. Import the `r BiocStyle::Biocpkg("mia")` package, load any of the example
-datasets mentioned in [@sec-example-data].
+7. An `MAE` object. The samples do not match one-to-one with the microbiome
+samples, so the connections between the samples and the subjects are stored
+in the `sampleMap`.
+:::
+::::
 
-2. Fetch the metadata of the `TreeSE`. Is there any information
+:::: {.callout-tip icon="false"}
+## Exercise 2: Rows, columns and assays
+
+**Goal:** Explore the dimensions and the assays of a `TreeSE` object, and subset
+it.
+
+1. Load the `GlobalPatterns` dataset from the `mia` package and store it in a
+variable called `tse`. Print `tse` to see an overview of the object.
+
+2. How many features (rows) and samples (columns) does `tse` have? Show the
+first names of the features and the samples.
+
+3. Fetch the list of assays. How many assays are there, and what are their
+names?
+
+4. Show the first rows and columns of the `counts` assay. Do you see many
+zeros? Why does microbiome data often contain many zeros?
+
+5. Subset `tse` to the first 10 features and the first 5 samples, and store
+the result in a variable called `tse_sub`. Check the dimensions of `tse_sub`
+and the number of rows in its `colData`.
+
+6. Create an empty matrix with the same dimensions as `tse_sub`, and add it to
+`tse_sub` as an assay called `"empty_table"`. Fetch the list of assays again.
+
+7. Why must all the assays of a `TreeSE` object have the same dimensions?
+
+**Useful functions:** `data()`, `dim()`, `rownames()`, `colnames()`,
+`head()`, `SummarizedExperiment::assays()`, `SummarizedExperiment::assay()`,
+`SummarizedExperiment::colData()`, `matrix()`, `nrow()`, `ncol()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_containers_assays
+
+library(mia)
+
+# 1. Load the data
+data("GlobalPatterns", package = "mia")
+tse <- GlobalPatterns
+tse
+
+# 2. Dimensions and names of features and samples
+dim(tse)
+head(rownames(tse))
+head(colnames(tse))
+
+# 3. List of assays
+assays(tse)
+
+# 4. First rows and columns of the counts assay
+assay(tse, "counts")[1:5, 1:5]
+
+# 5. Subset the data
+tse_sub <- tse[1:10, 1:5]
+dim(tse_sub)
+nrow(colData(tse_sub))
+
+# 6. Add an empty assay
+mat <- matrix(nrow = nrow(tse_sub), ncol = ncol(tse_sub))
+assay(tse_sub, "empty_table", withDimnames = FALSE) <- mat
+assays(tse_sub)
+```
+
+4. Yes, most of the values are zeros. Most taxa are present only in some
+samples, and rare taxa might not be detected because only a limited number of
+reads is sequenced from each sample.
+
+5. When the `TreeSE` object is subsetted, all its parts are subsetted at the
+same time. Therefore, `colData` has 5 rows, one for each remaining sample, and
+it stays matched with the assays.
+
+<!-- -->
+
+7. Each row of an assay corresponds to a feature in `rowData`, and each column
+corresponds to a sample in `colData`. The assays can be linked to the feature
+and sample information only if they all have the same features and samples.
+Data with different features is stored in `altExp` instead.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 3: Sample and feature information
+
+**Goal:** Explore the sample metadata and the feature metadata.
+
+1. Show the sample metadata of `tse` from Exercise 2. Which columns are
 available?
 
-3. Access the phylogenetic tree. How big is it in terms of tips and
-nodes?
+2. Which sample types are found in the `SampleType` column, and how many
+samples are there of each type?
 
-4. Check if a sample tree is available.
+3. Show the feature metadata of `tse`. Which columns are available, and what
+do they describe?
 
-5. If present, obtain the information on feature DNA sequences from the
-`referenceSeq` slot.
+4. Check that the row names of the sample metadata are the same as the
+column names of `tse`, and that the row names of the feature metadata are the
+same as the row names of `tse`. What do these names correspond to?
 
-Useful functions:
+**Useful functions:** `SummarizedExperiment::colData()`,
+`SummarizedExperiment::rowData()`, `colnames()`, `rownames()`, `table()`,
+`all()`
 
-`utils::data()`, `SummarizedExperiment::assayNames()`,
-`SummarizedExperiment::assays()`, `SummarizedExperiment::assay()`,
-`SummarizedExperiment::colData()`, `SummarizedExperiment::rowData()`,
-`SummarizedExperiment::rownames()`, `SummarizedExperiment::colnames()`,
-`TreeSummarizedExperiment::rowTree()`, `TreeSummarizedExperiment::colTree()`,
-`TreeSummarizedExperiment::referenceSeq()`
+::: {.callout-note collapse="true"}
+## Solution
 
+```{r}
+#| label: exercise_containers_metadata
+
+# 1. Sample metadata
+colData(tse)
+colnames(colData(tse))
+
+# 2. Number of samples of each sample type
+table(colData(tse)[["SampleType"]])
+
+# 3. Feature metadata
+rowData(tse)
+colnames(rowData(tse))
+
+# 4. Compare the names
+all(rownames(colData(tse)) == colnames(tse))
+all(rownames(rowData(tse)) == rownames(tse))
+```
+
+3. The columns of the feature metadata are taxonomic ranks, from kingdom to
+species. Together they give the taxonomic classification of each feature.
+
+4. The row names of `colData` are the sample names, and the row names of
+`rowData` are the feature names. Both comparisons return `TRUE`: each row of
+`colData` describes one column of the assays, and each row of `rowData`
+describes one row of the assays.
 :::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 4: Phylogenetic tree and other slots
+
+**Goal:** Access the phylogenetic tree and the other slots of a `TreeSE` object.
+
+1. Access the phylogenetic tree of `tse`. How many tips and internal nodes
+does it have? Compare the number of tips with the number of features in
+`tse`.
+
+2. Show the first rows of the links between the features and the nodes of the
+tree. Which column tells whether a feature is linked to a tip (leaf) of the
+tree?
+
+3. Check whether `tse` contains a sample tree, reference sequences and
+metadata about the experiment.
+
+4. Which of the slots that you accessed in Exercises 2-4 are shared with the
+`SummarizedExperiment` class, and which are unique to `TreeSE`?
+
+**Useful functions:** `TreeSummarizedExperiment::rowTree()`,
+`TreeSummarizedExperiment::rowLinks()`,
+`TreeSummarizedExperiment::colTree()`,
+`TreeSummarizedExperiment::referenceSeq()`, `S4Vectors::metadata()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_containers_tree
+
+# 1. Phylogenetic tree
+rowTree(tse)
+
+# 2. Links between the features and the tree
+rowLinks(tse) |> head()
+
+# 3. Sample tree, reference sequences and metadata
+colTree(tse)
+referenceSeq(tse)
+metadata(tse)
+```
+
+1. The number of tips and internal nodes is printed with the tree. Each
+feature is linked to a node of the tree, so here the number of tips equals
+the number of features. This is not required, as features can also be linked
+to internal nodes or to no node at all.
+
+2. The `isLeaf` column tells whether the node is a tip (`TRUE`) or an
+internal node (`FALSE`).
+
+3. `NULL` or an empty list means that the slot is empty. Not all datasets
+contain data in all slots.
+
+4. `assays`, `rowData`, `colData` and `metadata` are shared with
+`SummarizedExperiment`. `rowTree`, `rowLinks`, `colTree` and `referenceSeq`
+are unique to `TreeSE`.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 5: Alternative experiments
+
+**Goal:** Store data with a different set of features as an alternative
+experiment.
+
+1. Subset `tse` to its first 10 features and store the result in a variable
+called `tse_first10`. Check that `tse` and `tse_first10` have the same number
+of samples.
+
+2. Add `tse_first10` to `tse` as an alternative experiment called
+`"first10"`. List the names of the alternative experiments in `tse`.
+
+3. Subset `tse` to its first 3 samples and store the result in a variable
+called `tse_3`. What are the dimensions of the alternative experiment in
+`tse_3`?
+
+4. Name the main experiment of `tse` `"original"`. Then promote the
+alternative experiment `"first10"` to the main experiment and print the
+object. Finally, restore the original main experiment.
+
+5. Why is `tse_first10` stored as an alternative experiment and not as an
+assay?
+
+**Useful functions:** `dim()`, `SingleCellExperiment::altExp()`,
+`SingleCellExperiment::altExpNames()`,
+`SingleCellExperiment::mainExpName()`,
+`SingleCellExperiment::swapAltExp()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_containers_altexp
+
+# 1. Subset the features
+tse_first10 <- tse[1:10, ]
+dim(tse)
+dim(tse_first10)
+
+# 2. Add the alternative experiment
+altExp(tse, "first10") <- tse_first10
+altExpNames(tse)
+
+# 3. Subset the samples
+tse_3 <- tse[, 1:3]
+dim(altExp(tse_3, "first10"))
+
+# 4. Promote the alternative experiment and restore the original
+mainExpName(tse) <- "original"
+tse <- swapAltExp(tse, "first10", withColData = FALSE)
+tse
+tse <- swapAltExp(tse, "original", withColData = FALSE)
+```
+
+3. The alternative experiment has 10 features and 3 samples. Subsetting the
+samples of the main experiment subsets the alternative experiments as well,
+so they stay matched.
+
+4. The printed object has the same `colData` columns as `tse`, because
+`withColData = FALSE` is used. By default, `swapAltExp()` combines the
+`colData` of the main experiment with the `colData` of the alternative
+experiment, and here both contain the same columns, so they would be
+duplicated.
+
+5. An assay must have the same features as the main experiment, but
+`tse_first10` has fewer features. An alternative experiment must have only
+the same samples. This is the case, for example, with abundance tables that
+are agglomerated to different taxonomic ranks.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 6: MultiAssayExperiment
+
+**Goal:** Explore an `MAE` object and how it links samples to subjects.
+
+1. Load the `HintikkaXOData` dataset from the `mia` package and store it in a
+variable called `mae`. Print `mae`. How many experiments does it contain, and
+what are their names?
+
+2. Show the `colData` of `mae`. What does each row describe?
+
+3. Show the first rows of the `sampleMap` of `mae`. What do the columns
+`assay`, `primary` and `colname` contain?
+
+4. Subset `mae` to its first 5 columns, store the result in a variable called
+`mae_sub`, and print it. How many samples are left in each experiment?
+
+5. When would you store experiments in an `MAE` object instead of as
+alternative experiments in a `TreeSE` object?
+
+**Useful functions:** `data()`, `MultiAssayExperiment::colData()`,
+`MultiAssayExperiment::sampleMap()`, `head()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_containers_mae
+
+# 1. Load the data
+data("HintikkaXOData", package = "mia")
+mae <- HintikkaXOData
+mae
+
+# 2. colData of the MAE
+colData(mae)
+
+# 3. sampleMap
+sampleMap(mae) |> head()
+
+# 4. Subset the MAE
+mae_sub <- mae[, 1:5, ]
+mae_sub
+```
+
+1. The number and names of the experiments are listed when the object is
+printed. Here, there are three experiments: `microbiota`, `metabolites` and
+`biomarkers`.
+
+2. Each row describes one subject, here one rat. The `colData` of an `MAE`
+stores information that stays constant during the study.
+
+3. `assay` is the name of the experiment, `colname` is the name of the
+sample in that experiment, and `primary` is the subject from whom the sample
+was collected. In this dataset, each rat has one sample in each experiment.
+In the HoloFood example of this chapter, some animals have several samples,
+and the `sampleMap` links all of them to the same animal.
+
+4. The printed object shows the number of rows and columns of each
+experiment. Subsetting the columns of an `MAE` subsets the samples in all
+experiments at the same time, based on the `sampleMap`.
+
+5. Use an `MAE` object when the samples do not match one-to-one between the
+experiments, for example when some subjects are missing from one experiment
+or a subject has several samples. Alternative experiments require exactly the
+same samples as the main experiment.
+:::
+::::

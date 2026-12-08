@@ -1,6 +1,29 @@
 /*-- scss:defaults --*/
 
-$primary: #0087af !default;
+// Load the main font set in _format.yml (mainfont); without this import
+// browsers fall back to a generic sans-serif.
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+// Brand colours: Bioconductor blue and green, and the brown of the sticker
+// edge. Each has one role:
+// - blue: main colour (frames, heading underlines, links)
+// - green: accents that mark position (active items, list markers)
+// - brown: Exercises callouts
+// The darker shades are for text and small marks, which need more contrast
+// on white (links 4.9:1, green marks 3.1:1).
+$bioc-blue: #1892AA;
+$bioc-blue-dark: #147C90;
+$bioc-green: #99C53C;
+$bioc-green-dark: #7A9D30;
+$sticker-brown: #704214;
+
+$primary: $bioc-blue !default;
+$link-color: $bioc-blue-dark !default;
+
+// Callouts in the brand colours instead of the Bootstrap blue and green.
+// Warning and important callouts keep their yellow and red.
+$callout-color-note: $bioc-blue;
+$callout-color-tip: $bioc-green-dark;
 $body-color: #070707 !default;
 
 /*-- scss:rules --*/
@@ -18,25 +41,13 @@ span.navbar-title {
   text-align: center; // Center align the text
 }
 
-.quarto-title > h1.title {
-    display: none; // Hide main title in .quarto-title
-}
-
-.mt-2.flex-shrink-0.align-items-center {
-        display: none; // Hide elements with this class
-}
-
-#title-block-header {
-        display: none; // Hide the title block header
-}
-
 #refs {
         display: none; // Hide the references section
 }
 
 #quarto-header {
   background:
-    linear-gradient(90deg, rgba(26, 129, 194, 1) 50%, rgba(26, 129, 194, 0) 100%), /* Solid blue to transparent gradient */
+    linear-gradient(90deg, rgba($bioc-blue, 1) 50%, rgba($bioc-blue, 0) 100%), /* Solid blue to transparent gradient */
     url("assets/header_figure.jpg"); /* Background image */
   background-blend-mode: normal; /* No blending mode to apply image on top of gradient */
   background-size: cover;
@@ -44,17 +55,35 @@ span.navbar-title {
   background-position: center right;
 }
 
+// Bioconductor blue-to-green stripe below the header, as on bioconductor.org
+#quarto-header {
+  border-bottom: 5px solid;
+  border-image: linear-gradient(90deg, $bioc-blue, $bioc-green) 1;
+}
+
+// On narrow screens, show only the abbreviation so that it is not cut off
+@media (max-width: 1199.98px) {
+  #quarto-header .navbar-title .navbar-full {
+    display: none;
+  }
+}
+
 #quarto-header a.navbar-brand,
 #quarto-header .navbar-title,
 #quarto-header .bi.bi-git,
-#quarto-header .bi.bi-twitter,
 #quarto-header a.nav-link{
   color: white; // Set text color to white for these elements
+}
+
+#quarto-header .navbar-title {
+  font-weight: 700;
 }
 
 .navbar-brand-container {
     display: flex;
     align-items: center; // Align items in center for flex container
+    margin-right: 0px;
+    margin-left: 0px; // Remove margins for navbar brand container
 }
 
 .navbar-logo {
@@ -76,11 +105,6 @@ nav .nav-item.compact .nav-link {
   padding-left:.5rem;
   padding-right:.5rem;
   font-size:1.4rem; // Adjust padding and font size for compact nav items
-}
-
-.navbar-brand-container {
-  margin-right: 0px;
-  margin-left: 0px // Remove margins for navbar brand container
 }
 
 #nav-menu-bi-git {
@@ -106,28 +130,29 @@ nav .nav-item.compact .nav-link {
 }
 
 main>#title-block-header {
-  display:block;
-  text-align: center;
-  background-color: #6c757d8f;
-  background-border: #0087af; // Set background color
-  color: #fff; // Set text color to white
-  padding: 20px; // Set padding for the header
-  border-bottom-style: none;
-  padding-top: 10px;
-  padding-bottom: 10px;
-  margin-top: -10px;
-  margin-bottom: 0px;
+  margin-top: 0;
+  margin-bottom: 1rem;
+  padding: 0;
+  border-bottom: none;
+  background: none;
   font-family: "Atkinson Hyperlegible", sans-serif; // Set font
 }
 
 main>#title-block-header .title {
-  border-bottom: none; // Remove bottom border for title
+  margin: 0;
+  padding-bottom: 0.5rem;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: $body-color;
+  border-bottom: 4px solid;
+  border-image: linear-gradient(90deg, $bioc-blue 60%, $bioc-green) 1; // As the header stripe
+  width: 100%; // Underline spans the full content width
 }
 
-main>header#title-block-header {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+// Chapter titles wrap the number and name in spans with their own weight
+main>#title-block-header .title span {
+  font-weight: 700;
 }
 
 span.quarto-section-identifier {
@@ -144,7 +169,7 @@ h2.anchored {
   margin-top: 3rem;
   margin-bottom: 1rem;
   font-size: 28px;
-  border-color: #0087af ; // Set border color and style
+  border-color: $bioc-blue; // Set border color and style
   border-bottom-style: solid;
   border-bottom-width: 4px;
 }
@@ -176,74 +201,128 @@ li.dropdown-header > span.menu-text {
 }
 
 
-// This format is applied whenever you press the dark mode button
-.quarto-dark {
-
-	#quarto-sidebar {
-	  background-color: #222; // Dark sidebar background
-	}
-	p {
-	  /* color: #070707; */
-	  color: #b5b5b5;
-	  color: #b5b5b5; // Dark mode paragraph text color
-	}
-	.sidebar.sidebar-navigation:not(.rollup) {
-	  /* border-right: 1px solid #434343 !important; */
-	  border-right: 1px solid #222 !important;
-	  color: #b5b5b5;
-	  border-right: 1px solid #222 !important; // Dark mode sidebar border
-	}
-	strong {
-	  color: #e1e1e1; // Strong tag text color in dark mode
-	}
-	a {
-	  color:#037da1; // Link color in dark mode
-	}
-	h1, h2, h3, h4 {
-	  color:#fff; // Heading color in dark mode
-	}
-	.navbar-logo {
-	  max-height: 70px;
-	  width: auto; // Logo dimensions in dark mode
-	}
-	.navbar {
-	  padding-top:.5rem;
-	  padding-bottom:.5rem; // Navbar padding in dark mode
-	}
-	#overview > h1:nth-child(1) {
-	  margin-top: 0px; // Remove margin for first heading in overview
-	}
-	#quarto-header {
-	  background:
-        linear-gradient(90deg, rgba(26, 129, 194, 1) 50%, rgba(26, 129, 194, 0) 100%), /* Solid blue to transparent gradient */
-        url("assets/header_figure.jpg"); /* Background image */
-      background-blend-mode: normal; /* No blending mode to apply image on top of gradient */
-      background-size: cover;
-      background-repeat: no-repeat;
-      background-position: center right;
-
-	}
-	.navbar-brand-container {
-	  margin-right: 0px;
-	}
-	nav .nav-item.compact .nav-link {
-	  padding-left:.5rem;
-	  padding-right:.5rem;
-	  font-size:1.4rem; // Compact nav item styling in dark mode
-	}
-	span.quarto-section-identifier {
-	  color:#fff;
-	  font-weight:normal;
-	  margin-right:0; // Section identifier color in dark mode
-	}
-	div.callout.callout {
-	  border-left-color:#6c757d;
-	  background: #393939; // Callout background in dark mode
-	}
-
-
+// On small screens (where Quarto collapses the navbar), hide the logo so
+// it is not clipped by the menu button and the title has room.
+@media (max-width: 991.98px) {
+  .navbar-logo {
+    display: none;
+  }
 }
 
+// Cover image on the Overview page: floated to the right of the welcome
+// text on larger screens, centered above it on phones. It is placed inside
+// a paragraph, because Quarto's page grid puts each paragraph in its own
+// cell and a float does not wrap across paragraphs.
+.oma-cover {
+  float: right;
+  width: 40%;
+  margin: 0.3rem 0 1rem 1.5rem;
+  border: solid $bioc-blue;
+  border-radius: 5%;
+}
+
+@media (max-width: 575.98px) {
+  .oma-cover {
+    float: none;
+    display: block;
+    width: 70%;
+    margin: 0 auto 1rem auto;
+  }
+}
+
+// More line spacing for the main text (the DEFAULT RULES below use 130%).
+main p,
+main li {
+  line-height: 1.6;
+}
+
+// R output lines start with "## ", so they are highlighted as comments:
+// light grey italics (#a0a1a7, about 2.6:1 contrast on white). Use a
+// darker grey without italics so output and comments are easy to read.
+main div.sourceCode code span.co {
+  color: #5c6370;
+  font-style: normal;
+}
+
+// Tool list (Appendix B): keep the source and container columns on one
+// line. Tool names also stay on one line on wider screens; on phones the
+// name column keeps a minimum width so that only long names wrap.
+.tool-list td:first-child {
+  min-width: 9rem;
+}
+
+.tool-list td:nth-child(3),
+.tool-list td:nth-child(4) {
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .tool-list td:first-child {
+    white-space: nowrap;
+  }
+}
+
+// On phones the table is wider than the screen; scroll it sideways
+// instead of the whole page
+.tool-list {
+  overflow-x: auto;
+}
+
+// Appendices are numbered with letters; leave out the "Chapter" label for
+// them (e.g. "A – phyloseq vs TreeSE" in the page navigation).
+// post-render.R marks appendix numbers with the appendix-number class.
+.chapter-number.appendix-number::before {
+  content: none;
+}
+
+// In the sidebar, show chapters as "28 Resources" instead of
+// "Chapter 28 – Resources" (the labels come from the DEFAULT RULES below).
+// Chapter titles on the pages keep the full label.
+.sidebar-navigation .chapter-number::before,
+.sidebar-navigation .chapter-number::after {
+  content: none;
+}
+
+// Exercises and Summary callouts (wrapped by assets/callouts.lua) get
+// their own colour and a Bootstrap icon (bundled with Quarto), so that
+// plain tip callouts stand out again. The child selector (>) styles only
+// the wrapped callout, not the Solution callouts nested inside an exercise.
+.oma-exercises > .callout,
+.oma-summary > .callout {
+  .callout-icon-container { display: none; }
+  .callout-title-container::before {
+    font-family: "bootstrap-icons";
+    margin-right: 0.5em;
+    vertical-align: -0.1em;
+  }
+}
+
+.oma-exercises > .callout.callout-tip {
+  border-left-color: $sticker-brown;
+  .callout-header { background-color: rgba($sticker-brown, 0.08); }
+  .callout-title-container::before { content: "\f4ca"; color: $sticker-brown; } // pencil-square
+}
+
+// Solutions inside an exercise are green, so that they stand apart from
+// the exercise (brown) and from the general notes of the book (blue).
+.oma-exercises .callout.callout-note {
+  border-left-color: $bioc-green-dark;
+  .callout-header { background-color: rgba($bioc-green, 0.12); }
+  .callout-icon-container { display: none; }
+  .callout-title-container::before {
+    font-family: "bootstrap-icons";
+    content: "\f26b"; // check-circle
+    color: $bioc-green-dark;
+    margin-right: 0.5em;
+    vertical-align: -0.1em;
+  }
+}
+
+.oma-summary > .callout.callout-tip {
+  border-left-color: $bioc-green-dark;
+  .callout-header { background-color: rgba($bioc-green, 0.12); }
+  .callout-title-container::before { content: "\f473"; color: $bioc-green-dark; } // list-check
+}
 
 /* ------------------------------------------------------ */
 /* ------------------------------------------------------ */
@@ -262,25 +341,14 @@ div.sourceCode {
   box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.06), 0 2px 5px 0 rgba(0, 0, 0, 0.06), 0 10px 10px 0 rgba(0, 0, 0, 0.05), 0 22px 13px 0 rgba(0, 0, 0, 0.03), 0 39px 16px 0 rgba(0, 0, 0, 0.01), 0 61px 17px 0 rgba(0, 0, 0, 0);
 }
 
-pre.sourceCode.r, code.sourceCode.r {
-
-  $border: 2px;
+// Blue frame as a plain border. Long lines scroll inside the white box
+// instead of the frame colour leaking behind the code.
+pre.sourceCode.r {
   color: #070707;
   background: #FFF;
-  background-clip: padding-box; /* !importanté */
-  border: solid $border transparent; /* !importanté */
+  border: 1px solid rgba($bioc-blue, 0.5); // Light frame, so that the code stands out more than the frame
   border-radius: 8px;
-
-  &:before {
-    content: '';
-    position: absolute;
-    top: 0; right: 0; bottom: 0; left: 0;
-    z-index: -1;
-    margin: -$border; /* !importanté */
-    border-radius: inherit; /* !importanté */
-    background: #0087af;
-  }
-
+  overflow-x: auto;
 }
 
 /* Chapter label ---------------------------------------- */
@@ -311,7 +379,7 @@ div.sidebar-item-container .active, div.sidebar-item-container .show>.nav-link, 
 
 .sidebar-title {
   font-weight: 800;
-  background: #0087af;
+  background: $bioc-blue-dark;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -349,7 +417,7 @@ div.sidebar-item-container .active, div.sidebar-item-container .show>.nav-link, 
 }
 
 .sidebar-menu-container {
-  border: solid #0087af 2px;
+  border: solid rgba($bioc-blue, 0.4) 1px;
   border-radius: 8px;
   padding: 8px;
   margin-top: 25px;
@@ -358,7 +426,7 @@ div.sidebar-item-container .active, div.sidebar-item-container .show>.nav-link, 
 /* right navbar ----------------------------------------- */
 
 .sidebar nav[role=doc-toc] ul>li>a.active, .sidebar nav[role=doc-toc] ul>li>ul>li>a.active {
-  border-left: 4px solid #3792ad;
+  border-left: 4px solid $bioc-green-dark;
   font-weight: 800;
 }
 
@@ -374,7 +442,7 @@ h1 {
   font-size: 36px;
   color: #070707;
   font-weight: 700;
-  border-image: linear-gradient(to right, #0087af, #0087af) 1;
+  border-image: linear-gradient(to right, $bioc-blue, $bioc-blue) 1;
   border-bottom-style: solid;
   border-bottom-width: 4px;
 }
@@ -401,7 +469,6 @@ p {
   font-size: 1rem;
   color: #070707;
   line-height: 130%;
-  text-align: justify;
   display: block;
   margin-block-start: 1em;
   margin-block-end: 1em;
@@ -417,13 +484,20 @@ p {
 }
 
 ul li::marker {
-  color: #3792ad;
+  color: $bioc-green-dark;
 }
 
 /* Underlining links ------------------------------------ */
 
 .citation a, .footnote-ref {
   text-decoration: underline;
+}
+
+/* Margin citations ------------------------------------- */
+
+/* Break long URLs so they stay within the margin */
+.column-margin .csl-entry {
+  overflow-wrap: anywhere;
 }
 
 /* Printing --------------------------------------------- */
@@ -444,4 +518,27 @@ ul li::marker {
   .panel-caption, .figure-caption, figcaption {
     color: #666;
   }
+}
+
+/* Chapter sections listed under each chapter in the left sidebar */
+ul.sidebar-chapter-sections {
+  list-style: none;
+  padding-left: 1.2rem;
+  margin: 0 0 0.4rem 0;
+  font-size: 0.85rem;
+  line-height: 1.5em;
+}
+
+.sidebar-navigation ul.sidebar-chapter-sections li a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.sidebar-navigation ul.sidebar-chapter-sections li a:hover {
+  text-decoration: underline;
+}
+
+ul.sidebar-chapter-sections .section-number {
+  color: $bioc-blue-dark;
+  margin-right: 0.3rem;
 }

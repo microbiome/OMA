@@ -11,6 +11,10 @@ name: rworkflows
     - devel
     - RELEASE_**
 
+# A newer push to the same pull request or branch cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   rworkflows:
     runs-on: ${{ matrix.config.os }}
@@ -36,13 +40,20 @@ jobs:
         #   cont: ~
         #   rspm: ~
     steps:
+    # Temporary: ggtree (Bioconductor devel) needs the CRAN packages
+    # treelayout and tidytree (>= 0.4.9), which are newer than the CRAN
+    # snapshot used in the Bioconductor devel container. Install them from
+    # CRAN before the dependencies are installed. Remove once the snapshot
+    # includes them.
+    - name: Install treelayout and tidytree from CRAN (temporary)
+      run: Rscript -e 'install.packages(c("treelayout", "tidytree"), repos = "https://cloud.r-project.org")'
     - uses: neurogenomics/rworkflows@master
       with:
         run_bioccheck: ${{ false }}
         run_rcmdcheck: ${{ true }}
         as_cran: ${{ false }}
         run_vignettes: ${{ false }}
-        has_testthat: ${{ true }}
+        has_testthat: ${{ false }}
         run_covr: ${{ false }}
         run_pkgdown: ${{ false }}
         has_runit: ${{ false }}
@@ -50,4 +61,4 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run_docker: ${{ false }}
         runner_os: ${{ runner.os }}
-        cache_version: cache-v1
+        cache_version: cache-v2

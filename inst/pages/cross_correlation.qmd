@@ -1,42 +1,21 @@
 # Cross-association {#sec-cross-correlation}
 
 ```{r}
-#| label: setup
-#| echo: false
-#| results: asis
-
-library(rebook)
-chapterPreamble()
-```
-
-```{r}
 #| label: load_pkg
 
 library(mia)
 ```
 
 Cross-association analysis is a straightforward approach that can
-reveal strength and type of associations between data sets. For instance,
+reveal the strength and type of associations between datasets. For instance,
 we can analyze if higher presence of a specific taxon relates to higher
-levels of a biomolecule. Correlation analyses within dataset were already
+levels of a biomolecule. Correlation analyses within a dataset were already
 discussed in [@sec-correlation].
 
-As an example dataset, we use the data from the @Hintikka2021 publication:
-Xylo-Oligosaccharides in prevention of hepatic
-steatosis and adipose tissue inflammation: associating taxonomic and
-metabolomic patterns in fecal microbiota with biclustering.
-In this study, mice were fed either with a high-fat or a low-fat diet,
-and with or without prebiotics, for the purpose of studying whether prebiotics
-attenuate the negative impact of a high-fat diet on health.
-
-This example data can be loaded from the
-`r BiocStyle::Biocpkg("mia")` package. The data is
-already in `MAE` format which is tailored for multi-assay analyses
-(see [@sec-containers]). The dataset includes three different experiments:
-microbial abundance data, metabolite concentrations, and data about
-different biomarkers. If you like to construct the same data object from the
-original files instead, [here]([@sec-loading-experimental-microbiome-data])
-you can find help for importing data into an `SE` object.
+In this chapter, we continue from where we left off in the previous chapter
+([@sec-global-association]). There, we tested whether the microbiome and the
+metabolite profiles of the @Hintikka2021 dataset are globally associated.
+Next, we investigate associations between individual features.
 
 ```{r}
 #| label: cross-association1
@@ -46,48 +25,34 @@ data(HintikkaXOData, package = "mia")
 mae <- HintikkaXOData
 ```
 
+We agglomerate the data into prevalent bacterial families and apply a
+logarithmic transformation.
+
 ```{r}
 #| label: cross-association2
-
-# Available alternative experiments
-experiments(mae)
-```
-
-```{r}
-#| label: cross-association3
-
-# Microbiome data
-getWithColData(mae, "microbiota")
-```
-
-```{r}
-#| label: cross-association4
-
-# Metabolite data
-getWithColData(mae, "metabolites")
-```
-
-```{r}
-#| label: cross-association5
-
-# Biomarker data
-getWithColData(mae, "biomarkers")
+# Agglomerate microbiome data at family level
+mae[[1]] <- agglomerateByRank(mae[[1]], rank = "Family")
+# Remove the "D_4__" prefix of the SILVA family names
+rownames(mae[[1]]) <- sub("^D_4__", "", rownames(mae[[1]]))
+mae[[1]] <- addPrevalence(mae[[1]])
+mae[[1]] <- subsetBy(
+    mae[[1]],
+    rows = prevalence > 0.5, collapse = TRUE
+)
+# Apply log10 transformation to microbiome data
+mae[[1]] <- transformAssay(mae[[1]], method = "log10", pseudocount = 0.5)
 ```
 
 Next we can perform a cross-association analysis. Let us analyze if
-individual bacteria genera are correlated with concentrations of
+individual bacterial families are correlated with concentrations of
 individual metabolites. This helps to answer the following question: "If
-bacterium X is present, is the concentration of metabolite Y lower or higher"?
+bacterium X is more abundant, is the concentration of metabolite Y lower or
+higher?" We use Spearman's rank correlation [@Spearman1904], and the p-values
+are adjusted for multiple testing with the Benjamini-Hochberg method
+[@Benjamini1995].
 
 ```{r}
 #| label: cross-association6
-
-# Agglomerate microbiome data at family level
-mae[[1]] <- agglomerateByPrevalence(mae[[1]], rank = "Family", na.rm = TRUE)
-# Does log10 transform for microbiome data
-mae[[1]] <- transformAssay(mae[[1]], method = "log10", pseudocount = TRUE)
-
-# Cross correlates data sets
 res <- getCrossAssociation(
     mae,
     experiment1 = 1,
@@ -98,7 +63,6 @@ res <- getCrossAssociation(
     test.signif = TRUE,
     p.adj.threshold = NULL,
     cor.threshold = NULL,
-    # Remove when mia is fixed
     mode = "matrix",
     sort = TRUE,
     show.warnings = FALSE
@@ -106,12 +70,15 @@ res <- getCrossAssociation(
 ```
 
 Next, we create a heatmap depicting all cross-correlations between bacterial
-genera and metabolite concentrations.
+families and metabolite concentrations (@fig-cross-association-heatmap).
 
 ```{r}
-#| label: cross-association7
-#| fig-width: 10
-#| fig-height: 8
+#| label: fig-cross-association-heatmap
+#| fig-cap: "Heatmap of Spearman correlations between log10-transformed abundances of prevalent bacterial families (rows) and NMR metabolite concentrations (columns) in the Hintikka et al. (2021) data. Color shows the correlation and X marks correlations with adjusted p-value below 0.05."
+#| fig-alt: "Clustered heatmap with bacterial families as rows and metabolites as columns, filled by Spearman correlation on a color scale, with an X in the cells of significant correlations."
+#| fig-width: 12
+#| fig-height: 9
+#| column: page
 
 library(ComplexHeatmap)
 library(shadowtext)
@@ -130,44 +97,223 @@ add_signif <- function(j, i, x, y, width, height, fill) {
 
 # Create a heatmap
 p <- Heatmap(res$cor,
-    # Print values to cells
+    # Mark significant correlations with X
     cell_fun = add_signif,
     heatmap_legend_param = list(
         title = "correlation", legend_height = unit(5, "cm")
     ),
-    column_names_rot = 45
+    column_names_rot = 90
 )
 p
 ```
 
-::: {.callout-tip icon=false}
-## Exercises
+Testing all feature pairs quickly leads to a large number of tests. Other
+tools address this in different ways. `r BiocStyle::Biocpkg("anansi")`
+restricts the analysis to biologically plausible feature pairs based on
+prior knowledge, such as functional annotations [@Bastiaanssen2023anansi].
+OmniCorr, on the other hand, first clusters co-varying features into modules
+and then correlates these modules across omic layers [@Gupta2026].
 
-**Goal:** After completing these exercises, you should be able to calculate
-associations between two omics.
+## Exercises {#sec-cross-correlation-exercises}
 
-**Exercise 1: Cross-association**
+We use the [`HintikkaXOData`](data_sets.qmd#sec-data-hintikka) dataset. Unlike
+in this chapter, we compare the microbiota with the biomarkers.
 
-1. Load any of the example datasets in `MultiAssayExperiment` format mentioned
-in [@sec-example-data].
+Solve the exercises in order, as each exercise continues from the previous
+one. Try to solve each exercise yourself before opening the solution.
 
-2. Agglomerate microbiota data to prevalent phyla.
+:::: {.callout-tip icon="false"}
+## Exercise 1: Cross-association and multiple testing
 
-3. Apply the CLR transformation to microbiota data.
+**Goal:** Explain what cross-association analysis tells us and why the number of
+tests matters.
 
-4. Apply the relative and log10 transformations to the other omic data.
+Answer the following questions without writing any code. The beginning and
+the end of this chapter will help you.
 
-5. Calculate correlations between the different omics data.
+1. What kind of question can be answered with cross-association analysis
+between bacterial taxa and metabolites?
 
-6. Visualize the results with a heatmap.
+2. Suppose that the microbiota data has 38 families and the biomarker data
+has 39 biomarkers. How many correlations are tested if every family is
+tested against every biomarker?
 
-7. Are there taxonomic features that associate with the features of the other
-omic? Do a literature search for the function of the features that show associations.
-Do the associations make sense in light of the literature?
+3. Why does a large number of tests cause a problem, and how is it taken
+into account?
 
-Useful functions:
+::: {.callout-note collapse="true"}
+## Solution
 
-`utils::data()`, `mia::agglomerateByPrevalence`, `mia::transformAssay()`,
-`mia::getCrossAssociation()`, `ComplexHeatmap::Heatmap()`
+1. For example: "If bacterium X is abundant, is the concentration of
+metabolite Y lower or higher?" Cross-association analysis tells the strength
+and direction of the association between each feature of one omic and each
+feature of the other omic.
 
+2. 38 x 39 = 1482 correlations.
+
+3. When many tests are done, some of them are significant just by chance.
+Therefore, the p-values are adjusted for multiple testing, and the adjusted
+p-values (`p_adj`) are used to decide which associations are significant.
+Another approach is to test only biologically plausible pairs of features,
+as is done in the `anansi` package.
 :::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 2: Prepare the data
+
+**Goal:** Explore a `MultiAssayExperiment` and prepare the microbiota data for
+cross-association analysis.
+
+1. Load the `HintikkaXOData` dataset from the `mia` package and store it in a
+variable called `mae`.
+
+2. Show the experiments of `mae`. Check the names of the assays in the
+`microbiota` and `biomarkers` experiments.
+
+3. Agglomerate the `microbiota` experiment to the Family rank. Then add the
+prevalence, and combine the families with a prevalence of 0.5 or less into
+"Other". How many families are left (including "Other")?
+
+4. Apply the log10 transformation to the `counts` assay of the `microbiota`
+experiment with a pseudocount of 0.5.
+
+**Useful functions:** `data()`, `MultiAssayExperiment::experiments()`,
+`SummarizedExperiment::assayNames()`, `mia::agglomerateByRank()`,
+`mia::addPrevalence()`, `mia::subsetBy()`,
+`nrow()`, `mia::transformAssay()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_cross_correlation_prepare
+
+library(mia)
+
+# 1. Load the data
+data("HintikkaXOData", package = "mia")
+mae <- HintikkaXOData
+
+# 2. Experiments and their assays
+experiments(mae)
+assayNames(mae[["microbiota"]])
+assayNames(mae[["biomarkers"]])
+
+# 3. Agglomerate microbiota to prevalent families
+mae[["microbiota"]] <- agglomerateByRank(
+    mae[["microbiota"]],
+    rank = "Family"
+)
+rownames(mae[["microbiota"]]) <-
+    sub("^D_4__", "", rownames(mae[["microbiota"]]))
+mae[["microbiota"]] <- addPrevalence(mae[["microbiota"]])
+mae[["microbiota"]] <- subsetBy(
+    mae[["microbiota"]],
+    rows = prevalence > 0.5, collapse = TRUE
+)
+nrow(mae[["microbiota"]])
+
+# 4. log10 transformation
+mae[["microbiota"]] <- transformAssay(
+    mae[["microbiota"]],
+    assay.type = "counts", method = "log10", pseudocount = 0.5
+)
+```
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 3: Calculate cross-associations
+
+**Goal:** Calculate correlations between the features of two experiments.
+
+1. Calculate the Spearman correlations between the families in the `log10`
+assay of the `microbiota` experiment and the biomarkers in the `signals`
+assay of the `biomarkers` experiment with `getCrossAssociation()`. Test the
+significance of the correlations, keep all results
+(`p.adj.threshold = NULL`, `cor.threshold = NULL`), return them as matrices,
+sort them (`sort = TRUE`) and set `show.warnings = FALSE`. Store the result
+in `res`.
+
+2. Check the dimensions of the correlation matrix `res$cor`. What do the rows
+and columns represent?
+
+3. Count how many correlations have an adjusted p-value below 0.05.
+
+**Useful functions:** `mia::getCrossAssociation()`, `dim()`, `sum()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_cross_correlation_calculate
+
+# 1. Cross-associations between microbiota and biomarkers
+res <- getCrossAssociation(
+    mae,
+    experiment1 = "microbiota",
+    experiment2 = "biomarkers",
+    assay.type1 = "log10",
+    assay.type2 = "signals",
+    method = "spearman",
+    test.signif = TRUE,
+    p.adj.threshold = NULL,
+    cor.threshold = NULL,
+    mode = "matrix",
+    sort = TRUE,
+    show.warnings = FALSE
+)
+
+# 2. Dimensions of the correlation matrix
+dim(res$cor)
+
+# 3. Number of correlations with adjusted p-value below 0.05
+sum(res$p_adj < 0.05, na.rm = TRUE)
+```
+
+2. The rows are the families of the first experiment (`microbiota`) and the
+columns are the biomarkers of the second experiment (`biomarkers`). Each cell
+is the correlation between one family and one biomarker.
+:::
+::::
+
+:::: {.callout-tip icon="false"}
+## Exercise 4: Visualize cross-associations
+
+**Goal:** Visualize cross-associations with a heatmap.
+
+1. Visualize the correlation matrix `res$cor` from Exercise 3 with a heatmap.
+Rotate the column names by 90 degrees (`column_names_rot = 90`) and name the
+legend (`name = "correlation"`).
+
+2. How do you read the heatmap? What does a positive and a negative
+correlation between a family and a biomarker mean?
+
+**Useful functions:** `ComplexHeatmap::Heatmap()`
+
+::: {.callout-note collapse="true"}
+## Solution
+
+```{r}
+#| label: exercise_cross_correlation_heatmap
+#| fig-width: 12
+#| fig-height: 9
+
+library(ComplexHeatmap)
+
+# 1. Heatmap of the correlations
+Heatmap(res$cor, name = "correlation", column_names_rot = 90)
+```
+
+2. Each row is a family and each column a biomarker, and the color of a cell
+shows the Spearman correlation between them. A positive correlation means
+that in rats with a higher abundance of the family, the biomarker tends to
+have higher values. A negative correlation means that the biomarker tends to
+have lower values. Blocks of cells with the same color show groups of
+families and biomarkers that are associated in a similar way. To see which
+correlations are significant, check the adjusted p-values in `res$p_adj`.
+A correlation does not tell whether the bacteria affect the biomarker, or the
+other way around.
+:::
+::::
