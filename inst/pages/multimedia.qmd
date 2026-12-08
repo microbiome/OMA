@@ -106,13 +106,13 @@ prioritize findings.
 
 ## Performing multivariate mediation analysis for iHMP species relative abundance {#sec-relative-abundance}
 
-We use a pre-processed subset of the iHMP IBDMDB study, shipped with `miaViz`
-as example data (`tse_relative`). This subset already contains the
+We use a pre-processed subset of the iHMP IBDMDB study, shipped with `miaTime`
+as example data (`HMP_2019_ibdmdb`). This subset already contains the
 `relabundance` and `scaled` assays, per-sample dysbiosis scores computed from
-Bray‚ÄìCurtis distance to healthy references, only IBD subjects with paired
-baseline (visit 1) and post-treatment (visit 21) samples, and a `treatment`
-factor with levels `T0` and `T1`. Data processing details are available in
-the miaViz package (see `?miaViz::multimedia-datasets`).
+Bray–Curtis distance to healthy references, and only IBD subjects with paired
+baseline (`T0`) and post-treatment (`T1`) samples, stored in the `time_point`
+column. Data processing details are available in the miaTime package (see
+`?miaTime::HMP_2019_ibdmdb`).
 
 We first load the packages used below.
 
@@ -122,6 +122,7 @@ We first load the packages used below.
 
 library(mia)
 library(miaViz)
+library(miaTime)
 library(multimedia)
 library(dplyr)
 library(tidyverse)
@@ -132,8 +133,14 @@ library(ggplot2)
 #| label: load_iHMP_relative_demo_data
 #| message: false
 
-data(tse_relative)
-tse <- tse_relative
+data(HMP_2019_ibdmdb)
+tse <- HMP_2019_ibdmdb
+
+# Use time point as a factor-valued treatment variable
+tse$treatment <- factor(tse$time_point)
+
+# multimedia requires syntactically valid feature names
+rownames(tse) <- make.names(rownames(tse), unique = TRUE)
 ```
 
 The mediation analysis components are defined as following:
@@ -318,9 +325,6 @@ ie_pw_fast <- tibble(
 plot_mediators(ie_pw_fast, x, n_panels = 12)
 ```
 
-Mediators are standardized (z-scored) for comparability across features; hence values may be negative. Besides, many microbial features are sparse; several mediators exhibit near-zero values for most samples, producing vertical bands.
-
-Next we repeat the mediation analysis with the iHMP pathway abundances using the
-same setup as before, using the time point as the treatment, dysbiosis score as
-the outcome, but pathways abundances as the mediation variables instead of the
-relative species abundance.
+Mediators are standardized (z-scored) for comparability across features; hence
+values may be negative. Besides, many microbial features are sparse; several
+mediators exhibit near-zero values for most samples, producing vertical bands.
